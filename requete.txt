@@ -1,0 +1,378 @@
+# Projet : PlanRepas MAS
+## Application de conception et d'organisation des salles à manger
+
+Je souhaite développer une application complète, moderne et ergonomique destinée à organiser les salles à manger d'une Maison d'Accueil Spécialisée (MAS).
+
+L'objectif est de pouvoir concevoir précisément le plan des salles à manger de chaque maison (Maison 1, Maison 2, Maison 3, etc.), y placer librement des tables et du mobilier, définir les places assises et affecter les résidents à ces places.
+
+L'application doit permettre de créer plusieurs configurations, de les sauvegarder et de les exporter sous forme de plans 2D ou de vues 3D imprimables.
+
+Je souhaite une véritable application aboutie, pas une simple démonstration ou une maquette.
+
+---
+
+# 1. Gestion des maisons et des salles
+
+L'application doit permettre de créer et gérer plusieurs maisons :
+
+- Maison 1
+- Maison 2
+- Maison 3
+- Maison 4
+- Etc.
+
+Chaque maison possède sa propre salle à manger et ses propres configurations.
+
+Pour chaque salle, je dois pouvoir :
+
+- Définir les dimensions exactes de la pièce.
+- Dessiner une pièce rectangulaire ou de forme personnalisée.
+- Modifier ses dimensions ultérieurement.
+- Définir les murs et les ouvertures.
+- Enregistrer plusieurs configurations d'aménagement.
+- Donner un nom à chaque configuration (ex. : Repas habituel, Anniversaire, Repas de fête).
+
+Les dimensions doivent être exprimées en centimètres ou en mètres, avec une représentation proportionnelle à la réalité.
+
+# 2. Éditeur de plan 2D
+
+C'est le cœur de l'application.
+
+Je souhaite disposer d'un véritable éditeur de plan en vue supérieure, avec une interface de manipulation intuitive.
+
+Le plan doit pouvoir être manipulé librement :
+
+- Déplacer les objets à la souris ou au tactile.
+- Faire pivoter les objets.
+- Redimensionner les objets.
+- Dupliquer les objets.
+- Supprimer les objets.
+- Sélectionner plusieurs objets.
+- Aligner et répartir les objets.
+- Utiliser une grille magnétique facultative.
+- Zoomer et déplacer la vue.
+- Annuler et rétablir les dernières opérations.
+- Afficher ou masquer les dimensions.
+
+Il faut pouvoir positionner précisément les éléments, avec possibilité de saisir leurs coordonnées et leurs dimensions.
+
+## Mobilier et tables
+
+Je veux pouvoir ajouter différents types de tables :
+
+- Tables carrées.
+- Tables rectangulaires.
+- Tables rondes.
+- Tables ovales.
+- Tables aux formes personnalisées.
+- Tables PMR aux formes ergonomiques particulières.
+
+Il ne faut surtout pas limiter les tables à quelques formes géométriques standards.
+
+Je souhaite pouvoir créer une table personnalisée en dessinant son contour, en modifiant ses dimensions et en enregistrant ce modèle dans une bibliothèque réutilisable.
+
+J'ai notamment des tables PMR à la MAS dont le plateau présente une forme organique particulière, avec des découpes permettant d'approcher les fauteuils roulants.
+
+Les images de référence fournies doivent servir à reproduire fidèlement ce type de mobilier.
+
+Chaque table doit pouvoir avoir :
+- Un nom.
+- Une largeur et une profondeur.
+- Une forme personnalisable.
+- Un nombre de places assises.
+- Des positions de places librement définissables autour du plateau.
+
+## Gestion des places assises
+
+Chaque table doit pouvoir accueillir des places assises indépendantes.
+
+Je dois pouvoir :
+- Ajouter une place à une table.
+- Supprimer une place.
+- Déplacer une place autour de la table.
+- Modifier son orientation.
+- Définir sa position exacte.
+- Affecter un résident à cette place.
+
+Les places doivent suivre la table lorsque celle-ci est déplacée ou pivotée.
+
+Il faut représenter visuellement les places autour des tables, avec une distinction claire entre les places occupées et libres.
+
+# 3. Gestion des résidents
+
+Je souhaite disposer d'une bibliothèque de résidents.
+
+Pour chaque résident, pouvoir renseigner :
+
+- Nom et prénom.
+- Photo (facultative).
+- Maison de rattachement.
+- Éventuellement une couleur ou un repère visuel.
+
+Les résidents doivent pouvoir être affectés aux places assises par simple glisser-déposer.
+
+Leur nom et éventuellement leur photo doivent être visibles sur le plan, avec un affichage suffisamment lisible sans surcharger l'interface.
+
+Je dois pouvoir modifier facilement une affectation, déplacer un résident d'une place à une autre et retrouver rapidement les résidents non affectés.
+
+Un résident ne peut pas être affecté simultanément à deux places dans une même configuration.
+
+La bibliothèque doit être indépendante des configurations : supprimer une configuration ne doit jamais supprimer les fiches des résidents.
+
+# 4. Éléments fixes de la salle
+
+Je dois pouvoir représenter fidèlement les contraintes architecturales de la pièce.
+
+Prévoir une bibliothèque d'éléments :
+
+- Piliers et poteaux.
+- Portes.
+- Portes avec sens d'ouverture.
+- Baies vitrées.
+- Fenêtres.
+- Murs et cloisons.
+- Radiateurs.
+- Éléments fixes de mobilier.
+- Espace cuisine ou zone de service.
+- Plans de travail.
+- Éviers.
+
+Ces éléments doivent pouvoir être positionnés, dimensionnés et orientés.
+
+Ils doivent être visuellement différenciés des éléments mobiles.
+
+Il doit être possible de verrouiller les éléments fixes pour éviter de les déplacer accidentellement lors de l'aménagement des tables.
+
+# 5. Vue 3D
+
+Je souhaite également pouvoir visualiser la salle en trois dimensions.
+
+La vue 3D doit représenter :
+- Les murs et le sol.
+- Les portes et les baies vitrées.
+- Les piliers.
+- Les tables avec leur véritable géométrie.
+- Les pieds des tables.
+- Les chaises ou fauteuils représentant les places.
+- Les éléments fixes.
+
+La caméra doit être manipulable :
+- Rotation.
+- Zoom.
+- Déplacement.
+- Vue supérieure.
+- Vue isométrique.
+- Vue à hauteur humaine.
+
+Il faut pouvoir passer facilement du plan 2D à la vue 3D.
+
+Les modifications réalisées dans le plan 2D doivent être immédiatement répercutées dans la vue 3D, et inversement lorsque cela est pertinent.
+
+La représentation 3D doit respecter les dimensions et les proportions réelles.
+
+# 6. Configurations et sauvegarde
+
+Chaque maison doit pouvoir posséder plusieurs configurations.
+
+Exemple :
+
+Maison 1 :
+- Configuration habituelle.
+- Configuration repas festif.
+- Configuration anniversaire.
+- Configuration exceptionnelle.
+
+Je dois pouvoir :
+- Enregistrer une configuration.
+- La renommer.
+- La dupliquer.
+- La modifier.
+- La supprimer.
+- Comparer plusieurs configurations.
+- Retrouver une ancienne disposition.
+
+La sauvegarde doit être automatique, sans risque de perdre le travail en cours.
+
+Les données doivent rester disponibles après fermeture et redémarrage de l'application.
+
+# 7. Export et impression
+
+C'est une fonctionnalité essentielle.
+
+Je veux pouvoir exporter mes aménagements sous plusieurs formes :
+
+**Export 2D**
+- PNG haute résolution.
+- JPEG.
+- PDF imprimable.
+- Possibilité d'imprimer à l'échelle.
+- Affichage facultatif des dimensions.
+- Affichage facultatif des noms et photos des résidents.
+- Légende des places et des tables.
+
+**Export 3D**
+- Image PNG haute résolution.
+- Vue isométrique.
+- Vue supérieure.
+- Vue en perspective.
+
+Prévoir une mise en page propre et professionnelle pour les documents imprimés, avec :
+- Nom de la maison.
+- Nom de la configuration.
+- Date d'export.
+- Légende éventuelle.
+
+Je veux obtenir des plans suffisamment propres et lisibles pour être imprimés et affichés dans les unités.
+
+# 8. Ergonomie et design de l'application
+
+Je souhaite une application particulièrement agréable à utiliser.
+
+L'interface doit être moderne, élégante, claire et professionnelle.
+
+Éviter l'aspect logiciel de CAO complexe ou austère.
+
+L'utilisation doit être intuitive, même pour une personne qui ne connaît pas les logiciels de conception.
+
+Quelques orientations :
+
+- Interface épurée.
+- Barre d'outils facilement accessible.
+- Bibliothèque d'objets organisée.
+- Panneau de propriétés contextuel.
+- Zones de travail bien délimitées.
+- Icônes compréhensibles.
+- Animations discrètes.
+- Retours visuels lors des manipulations.
+- Couleurs harmonieuses.
+- Typographie lisible.
+
+L'éditeur de plan doit disposer d'un maximum d'espace disponible.
+
+Prévoir une interface adaptée aux écrans :
+- Ordinateurs Windows.
+- Tablettes.
+- Smartphones.
+
+L'application doit fonctionner correctement avec une souris, un clavier et un écran tactile.
+
+# 9. Données et confidentialité
+
+L'application sera utilisée dans un établissement médico-social.
+
+Les noms et les photos des résidents constituent des données personnelles.
+
+Je souhaite donc :
+- Un fonctionnement local sans obligation de compte.
+- Aucun envoi automatique de données vers un serveur externe.
+- Aucune transmission des photos vers un service tiers.
+- Un stockage local des données.
+- Une possibilité de sauvegarder et restaurer les données.
+- Une séparation claire entre les maisons.
+
+Ne collecter aucune donnée médicale ou information personnelle qui ne serait pas nécessaire à l'organisation des places.
+
+Prévoir une solution de sauvegarde simple pour éviter toute perte de données.
+
+# 10. Application Windows et distribution
+
+Je souhaite disposer d'une véritable application Windows installable et exécutable directement sur mon ordinateur.
+
+L'application doit pouvoir être :
+- Installée sous Windows.
+- Lancée depuis un raccourci.
+- Utilisée sans navigateur.
+- Utilisée sans connexion Internet.
+
+Je souhaite que le projet soit organisé proprement à la racine du dépôt existant.
+
+Prévoir un build Windows fonctionnel avec :
+- Un installateur Windows (.exe).
+- Si possible, une version portable.
+- Les ressources et dépendances nécessaires.
+- Une documentation simple expliquant l'installation et l'utilisation.
+
+Les exécutables finaux doivent être facilement accessibles à la racine du projet ou dans un dossier de livraison clairement identifié.
+
+---
+
+# 11. Architecture technique et méthode de développement
+
+Avant de commencer :
+
+1. Examine le dépôt existant et son architecture.
+2. Identifie les technologies déjà utilisées.
+3. Évalue les possibilités de réutilisation.
+4. Propose une architecture adaptée aux besoins de l'application.
+5. Identifie les éventuelles difficultés techniques, notamment pour l'éditeur 2D, la géométrie personnalisée des tables et la synchronisation 2D/3D.
+
+Privilégier une architecture maintenable, modulaire et performante.
+
+Je préfère une application légère, avec un stockage local fiable.
+
+Ne complexifie pas inutilement le projet.
+
+Si le dépôt est vide ou ne contient aucune architecture exploitable, tu peux choisir une stack adaptée. Une solution de type Tauri + React/TypeScript avec un moteur 2D et Three.js pour la 3D pourrait être étudiée, mais ne la choisis pas sans avoir évalué les besoins.
+
+## Méthode de réalisation
+
+Ne cherche pas à tout développer dans un seul composant ou dans un prototype monolithique.
+
+Procède par étapes :
+
+**Phase 1 : Fondations**
+- Architecture.
+- Stockage.
+- Gestion des maisons.
+- Gestion des salles.
+
+**Phase 2 : Éditeur 2D**
+- Dessin des pièces.
+- Placement des tables.
+- Formes personnalisées.
+- Gestion des places.
+- Éléments fixes.
+
+**Phase 3 : Résidents**
+- Bibliothèque.
+- Photos.
+- Affectation aux places.
+- Gestion des configurations.
+
+**Phase 4 : Visualisation 3D**
+- Géométrie des tables.
+- Mobilier.
+- Architecture.
+- Synchronisation avec le plan 2D.
+
+**Phase 5 : Export**
+- Images.
+- PDF.
+- Impression.
+- Vues 3D.
+
+**Phase 6 : Finalisation**
+- Ergonomie.
+- Responsive.
+- Tests.
+- Corrections.
+- Build Windows.
+- Documentation.
+
+Chaque phase doit être réellement fonctionnelle avant de passer à la suivante.
+
+Ne remplace pas une fonctionnalité demandée par un simple bouton décoratif ou une simulation.
+
+Vérifie les fonctionnalités au fur et à mesure et assure-toi que les données restent cohérentes après sauvegarde et rechargement.
+
+# 12. Résultat attendu
+
+Je ne cherche pas uniquement un outil permettant de dessiner des tables.
+
+Je souhaite un véritable logiciel d'organisation des salles à manger de MAS, capable de représenter fidèlement les locaux, les contraintes architecturales, le mobilier PMR et les résidents.
+
+Le résultat doit être suffisamment abouti pour être utilisé quotidiennement dans mon établissement.
+
+**Priorité absolue :** un éditeur 2D très ergonomique, précis et fiable, avec une gestion simple des résidents et des places. La 3D doit enrichir cet outil sans compliquer son utilisation.
+
+Commence par analyser le dépôt et proposer un plan d'implémentation concret avant de modifier les fichiers. Ensuite, développe réellement l'application et livre une version Windows fonctionnelle.
