@@ -1,0 +1,301 @@
+import { AppDataState, FixedElementType } from '../types/plan';
+import { PMR_NORMALIZED_POINTS, PMR_TABLE_DEFAULT_DEPTH, PMR_TABLE_DEFAULT_WIDTH } from './pmrGeometry';
+
+export const RESIDENT_COLORS = [
+  '#0F766E',
+  '#0284C7',
+  '#7C3AED',
+  '#D97706',
+  '#BE185D',
+  '#059669',
+  '#4F46E5',
+  '#B45309',
+  '#0D9488',
+  '#2563EB',
+];
+
+export const TABLE_FINISH_COLORS = [
+  { label: 'Chêne clair', hex: '#E3D4BC' },
+  { label: 'Hêtre naturel', hex: '#D8B98D' },
+  { label: 'Blanc mat', hex: '#F1F5F9' },
+  { label: 'Noyer doux', hex: '#B48A64' },
+  { label: 'Sauge pastel', hex: '#CBE2DA' },
+];
+
+export const FIXED_ELEMENT_CATALOG: {
+  type: FixedElementType;
+  label: string;
+  defaultWidth: number;
+  defaultDepth: number;
+}[] = [
+  { type: 'pillar', label: 'Pilier / Poteau', defaultWidth: 40, defaultDepth: 40 },
+  { type: 'door', label: 'Porte battante', defaultWidth: 100, defaultDepth: 18 },
+  { type: 'bay_window', label: 'Baie vitrée', defaultWidth: 260, defaultDepth: 18 },
+  { type: 'window', label: 'Fenêtre', defaultWidth: 140, defaultDepth: 16 },
+  { type: 'wall', label: 'Cloison / Mur', defaultWidth: 220, defaultDepth: 16 },
+  { type: 'radiator', label: 'Radiateur', defaultWidth: 120, defaultDepth: 16 },
+  { type: 'kitchen_zone', label: 'Espace cuisine / Service', defaultWidth: 320, defaultDepth: 180 },
+  { type: 'counter', label: 'Plan de travail', defaultWidth: 200, defaultDepth: 65 },
+  { type: 'sink', label: 'Évier', defaultWidth: 90, defaultDepth: 60 },
+  { type: 'fixed_furniture', label: 'Mobilier fixe', defaultWidth: 150, defaultDepth: 55 },
+];
+
+export function createInitialAppState(): AppDataState {
+  const now = new Date().toISOString();
+
+  return {
+    activeHouseId: 'house_1',
+    houses: [
+      {
+        id: 'house_1',
+        name: 'Maison 1 — Les Tilleuls',
+        activeConfigId: 'cfg_1_habituel',
+        room: {
+          shapeMode: 'rectangle',
+          width: 1100,
+          depth: 800,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1100, y: 0 },
+            { x: 1100, y: 800 },
+            { x: 0, y: 800 },
+          ],
+          floorStyle: 'oak',
+          wallThickness: 18,
+        },
+      },
+      {
+        id: 'house_2',
+        name: 'Maison 2 — Les Acacias',
+        activeConfigId: 'cfg_2_habituel',
+        room: {
+          shapeMode: 'polygon',
+          width: 960,
+          depth: 740,
+          points: [
+            { x: 0, y: 0 },
+            { x: 960, y: 0 },
+            { x: 960, y: 440 },
+            { x: 620, y: 440 },
+            { x: 620, y: 740 },
+            { x: 0, y: 740 },
+          ],
+          floorStyle: 'linoleum',
+          wallThickness: 18,
+        },
+      },
+    ],
+    residents: [
+      { id: 'res_1', firstName: 'Lucie', lastName: 'Bernard', houseId: 'house_1', color: '#0F766E' },
+      { id: 'res_2', firstName: 'Henri', lastName: 'Moreau', houseId: 'house_1', color: '#0284C7' },
+      { id: 'res_3', firstName: 'Jeanne', lastName: 'Lefèvre', houseId: 'house_1', color: '#7C3AED' },
+      { id: 'res_4', firstName: 'Marc', lastName: 'Dupuis', houseId: 'house_1', color: '#D97706' },
+      { id: 'res_5', firstName: 'Claire', lastName: 'Petit', houseId: 'house_1', color: '#BE185D' },
+      { id: 'res_6', firstName: 'Paul', lastName: 'Garnier', houseId: 'house_1', color: '#059669' },
+      { id: 'res_7', firstName: 'Simone', lastName: 'Laurent', houseId: 'house_1', color: '#4F46E5' },
+      { id: 'res_8', firstName: 'André', lastName: 'Mercier', houseId: 'house_1', color: '#B45309' },
+      { id: 'res_9', firstName: 'Odette', lastName: 'Roux', houseId: 'house_1', color: '#0D9488' },
+      { id: 'res_10', firstName: 'Michel', lastName: 'Fournier', houseId: 'house_1', color: '#2563EB' },
+      { id: 'res_11', firstName: 'Suzanne', lastName: 'Girard', houseId: 'house_2', color: '#0F766E' },
+      { id: 'res_12', firstName: 'René', lastName: 'Blanc', houseId: 'house_2', color: '#D97706' },
+      { id: 'res_13', firstName: 'Hélène', lastName: 'Chevalier', houseId: 'house_2', color: '#7C3AED' },
+      { id: 'res_14', firstName: 'Georges', lastName: 'Faure', houseId: 'house_2', color: '#0284C7' },
+    ],
+    customTemplates: [
+      {
+        id: 'tpl_pmr_standard',
+        name: 'Table PMR Ergonomique (Modèle MAS)',
+        shape: 'pmr',
+        defaultWidth: PMR_TABLE_DEFAULT_WIDTH,
+        defaultDepth: PMR_TABLE_DEFAULT_DEPTH,
+        color: '#E3D4BC',
+        points: PMR_NORMALIZED_POINTS,
+        defaultSeats: [
+          { x: 0, y: -28, angle: 180, type: 'wheelchair' },
+          { x: -92, y: 0, angle: 90, type: 'wheelchair' },
+          { x: 92, y: 0, angle: 270, type: 'wheelchair' },
+          { x: 0, y: 72, angle: 0, type: 'wheelchair' },
+        ],
+      },
+      {
+        id: 'tpl_trefle_4',
+        name: 'Table Trèfle 4 places',
+        shape: 'custom',
+        defaultWidth: 160,
+        defaultDepth: 160,
+        color: '#D8B98D',
+        points: [
+          { x: -0.18, y: -0.48 }, { x: 0.18, y: -0.48 }, { x: 0.28, y: -0.28 },
+          { x: 0.48, y: -0.18 }, { x: 0.48, y: 0.18 }, { x: 0.28, y: 0.28 },
+          { x: 0.18, y: 0.48 }, { x: -0.18, y: 0.48 }, { x: -0.28, y: 0.28 },
+          { x: -0.48, y: 0.18 }, { x: -0.48, y: -0.18 }, { x: -0.28, y: -0.28 },
+        ],
+        defaultSeats: [
+          { x: 0, y: -96, angle: 180, type: 'wheelchair' },
+          { x: 96, y: 0, angle: 270, type: 'wheelchair' },
+          { x: 0, y: 96, angle: 0, type: 'wheelchair' },
+          { x: -96, y: 0, angle: 90, type: 'wheelchair' },
+        ],
+      },
+    ],
+    configurations: [
+      {
+        id: 'cfg_1_habituel',
+        houseId: 'house_1',
+        name: 'Repas habituel',
+        updatedAt: now,
+        fixedElements: [
+          { id: 'fix_1', type: 'door', label: 'Entrée salle', x: 130, y: 9, width: 110, depth: 18, rotation: 0, locked: true },
+          { id: 'fix_2', type: 'bay_window', label: 'Baie jardin Ouest', x: 9, y: 420, width: 320, depth: 18, rotation: 90, locked: true },
+          { id: 'fix_3', type: 'window', label: 'Fenêtre Sud', x: 450, y: 791, width: 180, depth: 16, rotation: 0, locked: true },
+          { id: 'fix_4', type: 'radiator', label: 'Radiateur Sud', x: 450, y: 770, width: 140, depth: 16, rotation: 0, locked: true },
+          { id: 'fix_5', type: 'pillar', label: 'Pilier central', x: 540, y: 400, width: 42, depth: 42, rotation: 0, locked: true },
+          { id: 'fix_6', type: 'kitchen_zone', label: 'Office / Service', x: 940, y: 145, width: 300, depth: 270, rotation: 0, locked: true },
+          { id: 'fix_7', type: 'counter', label: 'Passe-plat', x: 940, y: 265, width: 240, depth: 60, rotation: 0, locked: true },
+          { id: 'fix_8', type: 'sink', label: 'Point d’eau', x: 1030, y: 70, width: 90, depth: 60, rotation: 0, locked: true },
+        ],
+        tables: [
+          {
+            id: 'tbl_1',
+            name: 'Table PMR 1',
+            shape: 'pmr',
+            x: 280,
+            y: 250,
+            width: PMR_TABLE_DEFAULT_WIDTH,
+            depth: PMR_TABLE_DEFAULT_DEPTH,
+            rotation: 0,
+            color: '#E3D4BC',
+            customPoints: PMR_NORMALIZED_POINTS,
+            seats: [
+              { id: 's_1', x: 0, y: -28, angle: 180, type: 'wheelchair', residentId: 'res_1' },
+              { id: 's_2', x: -92, y: 0, angle: 90, type: 'wheelchair', residentId: 'res_2' },
+              { id: 's_3', x: 92, y: 0, angle: 270, type: 'wheelchair', residentId: 'res_3' },
+              { id: 's_4', x: 0, y: 72, angle: 0, type: 'chair', residentId: null },
+            ],
+          },
+          {
+            id: 'tbl_2',
+            name: 'Table PMR 2',
+            shape: 'pmr',
+            x: 310,
+            y: 560,
+            width: PMR_TABLE_DEFAULT_WIDTH,
+            depth: PMR_TABLE_DEFAULT_DEPTH,
+            rotation: 15,
+            color: '#E3D4BC',
+            customPoints: PMR_NORMALIZED_POINTS,
+            seats: [
+              { id: 's_5', x: 0, y: -28, angle: 180, type: 'wheelchair', residentId: 'res_4' },
+              { id: 's_6', x: -92, y: 0, angle: 90, type: 'wheelchair', residentId: 'res_5' },
+              { id: 's_7', x: 92, y: 0, angle: 270, type: 'wheelchair', residentId: null },
+              { id: 's_8', x: 0, y: 72, angle: 0, type: 'wheelchair', residentId: 'res_6' },
+            ],
+          },
+          {
+            id: 'tbl_3',
+            name: 'Table Conviviale',
+            shape: 'rectangle',
+            x: 800,
+            y: 540,
+            width: 180,
+            depth: 90,
+            rotation: 0,
+            color: '#D8B98D',
+            seats: [
+              { id: 's_9', x: -45, y: -71, angle: 180, type: 'chair', residentId: 'res_7' },
+              { id: 's_10', x: 45, y: -71, angle: 180, type: 'chair', residentId: 'res_8' },
+              { id: 's_11', x: -45, y: 71, angle: 0, type: 'chair', residentId: null },
+              { id: 's_12', x: 45, y: 71, angle: 0, type: 'chair', residentId: null },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'cfg_1_fete',
+        houseId: 'house_1',
+        name: 'Repas de fête',
+        updatedAt: now,
+        fixedElements: [
+          { id: 'fix_1b', type: 'door', label: 'Entrée salle', x: 130, y: 9, width: 110, depth: 18, rotation: 0, locked: true },
+          { id: 'fix_2b', type: 'bay_window', label: 'Baie jardin Ouest', x: 9, y: 420, width: 320, depth: 18, rotation: 90, locked: true },
+          { id: 'fix_3b', type: 'window', label: 'Fenêtre Sud', x: 450, y: 791, width: 180, depth: 16, rotation: 0, locked: true },
+          { id: 'fix_4b', type: 'radiator', label: 'Radiateur Sud', x: 450, y: 770, width: 140, depth: 16, rotation: 0, locked: true },
+          { id: 'fix_5b', type: 'pillar', label: 'Pilier central', x: 540, y: 400, width: 42, depth: 42, rotation: 0, locked: true },
+          { id: 'fix_6b', type: 'kitchen_zone', label: 'Office / Service', x: 940, y: 145, width: 300, depth: 270, rotation: 0, locked: true },
+          { id: 'fix_7b', type: 'counter', label: 'Passe-plat', x: 940, y: 265, width: 240, depth: 60, rotation: 0, locked: true },
+          { id: 'fix_8b', type: 'sink', label: 'Point d’eau', x: 1030, y: 70, width: 90, depth: 60, rotation: 0, locked: true },
+        ],
+        tables: [
+          {
+            id: 'tbl_f1',
+            name: 'Grande Tablée Nord',
+            shape: 'rectangle',
+            x: 340,
+            y: 230,
+            width: 240,
+            depth: 100,
+            rotation: 0,
+            color: '#E3D4BC',
+            seats: [
+              { id: 'sf_1', x: -75, y: -76, angle: 180, type: 'chair', residentId: 'res_1' },
+              { id: 'sf_2', x: 0, y: -76, angle: 180, type: 'wheelchair', residentId: 'res_2' },
+              { id: 'sf_3', x: 75, y: -76, angle: 180, type: 'chair', residentId: 'res_3' },
+              { id: 'sf_4', x: -75, y: 76, angle: 0, type: 'chair', residentId: 'res_4' },
+              { id: 'sf_5', x: 0, y: 76, angle: 0, type: 'wheelchair', residentId: 'res_5' },
+              { id: 'sf_6', x: 75, y: 76, angle: 0, type: 'chair', residentId: 'res_6' },
+            ],
+          },
+          {
+            id: 'tbl_f2',
+            name: 'Table PMR Animation',
+            shape: 'pmr',
+            x: 780,
+            y: 560,
+            width: PMR_TABLE_DEFAULT_WIDTH,
+            depth: PMR_TABLE_DEFAULT_DEPTH,
+            rotation: 0,
+            color: '#CBE2DA',
+            customPoints: PMR_NORMALIZED_POINTS,
+            seats: [
+              { id: 'sf_7', x: 0, y: -28, angle: 180, type: 'wheelchair', residentId: 'res_7' },
+              { id: 'sf_8', x: -92, y: 0, angle: 90, type: 'wheelchair', residentId: 'res_8' },
+              { id: 'sf_9', x: 92, y: 0, angle: 270, type: 'wheelchair', residentId: 'res_9' },
+              { id: 'sf_10', x: 0, y: 72, angle: 0, type: 'chair', residentId: 'res_10' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'cfg_2_habituel',
+        houseId: 'house_2',
+        name: 'Repas habituel',
+        updatedAt: now,
+        fixedElements: [
+          { id: 'fix_2_1', type: 'door', label: 'Entrée', x: 180, y: 9, width: 100, depth: 18, rotation: 0, locked: true },
+          { id: 'fix_2_2', type: 'bay_window', label: 'Terrasse', x: 310, y: 731, width: 240, depth: 18, rotation: 0, locked: true },
+          { id: 'fix_2_3', type: 'counter', label: 'Comptoir repas', x: 830, y: 120, width: 200, depth: 65, rotation: 0, locked: true },
+        ],
+        tables: [
+          {
+            id: 'tbl_2_1',
+            name: 'Table PMR Acacias',
+            shape: 'pmr',
+            x: 310,
+            y: 360,
+            width: PMR_TABLE_DEFAULT_WIDTH,
+            depth: PMR_TABLE_DEFAULT_DEPTH,
+            rotation: 0,
+            color: '#E3D4BC',
+            customPoints: PMR_NORMALIZED_POINTS,
+            seats: [
+              { id: 's2_1', x: 0, y: -28, angle: 180, type: 'wheelchair', residentId: 'res_11' },
+              { id: 's2_2', x: -92, y: 0, angle: 90, type: 'wheelchair', residentId: 'res_12' },
+              { id: 's2_3', x: 92, y: 0, angle: 270, type: 'wheelchair', residentId: 'res_13' },
+              { id: 's2_4', x: 0, y: 72, angle: 0, type: 'chair', residentId: 'res_14' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
