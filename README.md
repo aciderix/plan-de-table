@@ -26,8 +26,7 @@ L'application démarre sur `http://localhost:3000`.
 
 Le dépôt est configuré pour **GitHub Pages** (`base: './'` dans `vite.config.ts`, `public/.nojekyll` et workflow `.github/workflows/deploy.yml`) :
 
-1. Poussez les fichiers sur la branche `main` (ou `master`) de votre dépôt GitHub.
-2. Dans GitHub, ouvrez **Settings → Pages**.
-3. Dans **Build and deployment → Source**, choisissez **GitHub Actions**.
+1. Dans votre dépôt GitHub, vérifiez que **Settings → Pages** est activé (sur un compte gratuit, le dépôt doit être **Public**) et choisissez **GitHub Actions** sous **Build and deployment → Source** **avant** de lancer le workflow (sinon `configure-pages` renverra `HttpError: Not Found`).
+2. Poussez les fichiers sur la branche `main` (ou `master`) ou relancez le workflow depuis l'onglet **Actions**.
 
 Le site sera automatiquement compilé (`npm run build`) et publié à chaque push.
