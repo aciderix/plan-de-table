@@ -13,9 +13,12 @@ import {
   Grid,
   Lock,
   Maximize2,
+  Minus,
+  Plus,
   Ruler,
   Trash2,
   Unlock,
+  User,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -56,6 +59,8 @@ interface Editor2DProps {
   onSwitchTo3D: () => void;
 }
 
+type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
+
 type DragState =
   | { mode: 'pan'; startClientX: number; startClientY: number; startPanX: number; startPanY: number }
   | {
@@ -74,9 +79,13 @@ type DragState =
       mode: 'resizeItem';
       kind: 'table' | 'fixed';
       id: string;
+      handle: ResizeHandle;
       startWorld: Point2D;
+      initialX: number;
+      initialY: number;
       initialW: number;
       initialD: number;
+      rotation: number;
     }
   | {
       mode: 'moveSeat';
@@ -114,7 +123,7 @@ export function Editor2D({
   const [pan, setPan] = useState<Point2D>({ x: 70, y: 65 });
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
-  const [lockAllFixed, setLockAllFixed] = useState(true);
+  const [lockAllFixed, setLockAllFixed] = useState(false);
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [pointerClient, setPointerClient] = useState<Point2D | null>(null);
   const [highlightedSeat, setHighlightedSeat] = useState<{ tableId: string; seatId: string } | null>(null);
@@ -272,20 +281,50 @@ export function Editor2D({
       }
 
       if (dragState.mode === 'resizeItem') {
-        const dx = (world.x - dragState.startWorld.x) * 2;
-        const dy = (world.y - dragState.startWorld.y) * 2;
-        const nw = Math.max(40, snapValue(dragState.initialW + dx, 5, snapEnabled));
-        const nd = Math.max(20, snapValue(dragState.initialD + dy, 5, snapEnabled));
+        const dxW = world.x - dragState.startWorld.x;
+        const dyW = world.y - dragState.startWorld.y;
+        const rad = (dragState.rotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const localDx = dxW * cos + dyW * sin;
+        const localDy = -dxW * sin + dyW * cos;
+
+        const dirX = dragState.handle.includes('w') ? -1 : dragState.handle.includes('e') ? 1 : 0;
+        const dirY = dragState.handle.includes('n') ? -1 : dragState.handle.includes('s') ? 1 : 0;
+
+        const minW = dragState.kind === 'table' ? 40 : 12;
+        const minD = dragState.kind === 'table' ? 40 : 10;
+        const shouldSnap = snapEnabled && !e.shiftKey;
+        const mult = e.altKey ? 2 : 1;
+
+        const dwRaw = dirX !== 0 ? dirX * localDx * mult : 0;
+        const ddRaw = dirY !== 0 ? dirY * localDy * mult : 0;
+
+        const nw = dirX !== 0 ? Math.max(minW, snapValue(dragState.initialW + dwRaw, 5, shouldSnap)) : dragState.initialW;
+        const nd = dirY !== 0 ? Math.max(minD, snapValue(dragState.initialD + ddRaw, 5, shouldSnap)) : dragState.initialD;
+
+        const actualDw = nw - dragState.initialW;
+        const actualDd = nd - dragState.initialD;
+
+        const shiftLocalX = e.altKey ? 0 : dirX * (actualDw / 2);
+        const shiftLocalY = e.altKey ? 0 : dirY * (actualDd / 2);
+        const nextX = dragState.initialX + (shiftLocalX * cos - shiftLocalY * sin);
+        const nextY = dragState.initialY + (shiftLocalX * sin + shiftLocalY * cos);
+
         onUpdateConfig(
           (c) => ({
             ...c,
             tables:
               dragState.kind === 'table'
-                ? c.tables.map((t) => (t.id === dragState.id ? { ...t, width: nw, depth: nd } : t))
+                ? c.tables.map((t) =>
+                    t.id === dragState.id ? { ...t, width: nw, depth: nd, x: nextX, y: nextY } : t,
+                  )
                 : c.tables,
             fixedElements:
               dragState.kind === 'fixed'
-                ? c.fixedElements.map((f) => (f.id === dragState.id ? { ...f, width: nw, depth: nd } : f))
+                ? c.fixedElements.map((f) =>
+                    f.id === dragState.id ? { ...f, width: nw, depth: nd, x: nextX, y: nextY } : f,
+                  )
                 : c.fixedElements,
           }),
           false,
@@ -592,6 +631,9 @@ export function Editor2D({
           <pattern id="grid10" width={10} height={10} patternUnits="userSpaceOnUse">
             <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#F1F5F9" strokeWidth={0.7} />
           </pattern>
+          <clipPath id="roomClipEditor">
+            <path d={roomPolyPath} />
+          </clipPath>
         </defs>
 
         <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
@@ -603,6 +645,54 @@ export function Editor2D({
           {zoom > 0.65 && <path d={roomPolyPath} fill="url(#grid10)" pointerEvents="none" />}
           <path d={roomPolyPath} fill="url(#grid50)" pointerEvents="none" />
 
+          {/* Clipped room interior: everything outside walls is cropped */}
+          <g clipPath="url(#roomClipEditor)">
+            {/* Kitchen zones rendered below tables */}
+            {config.fixedElements
+              .filter((el) => el.type === 'kitchen_zone')
+              .map((el) => (
+                <FixedElementSvg
+                  key={el.id}
+                  el={el}
+                  selected={selection.some((s) => s.kind === 'fixed' && s.id === el.id)}
+                  onPointerDown={handleFixedPointerDown}
+                />
+              ))}
+
+            {/* Tables & Seats */}
+            {config.tables.map((table) => {
+              const isTableSelected = selection.some((s) => s.kind === 'table' && s.id === table.id);
+              const selectedSeat = selection.find((s) => s.kind === 'seat' && s.tableId === table.id);
+              const hlSeat = highlightedSeat?.tableId === table.id ? highlightedSeat.seatId : null;
+              return (
+                <TableShapeSvg
+                  key={table.id}
+                  table={table}
+                  residentsById={residentsById}
+                  selectedTable={isTableSelected}
+                  selectedSeatId={selectedSeat?.kind === 'seat' ? selectedSeat.seatId : null}
+                  highlightedSeatId={hlSeat}
+                  showDimensions={showDimensions}
+                  defaultPhotoRadius={config.photoRadius ?? 23}
+                  onTablePointerDown={handleTablePointerDown}
+                  onSeatPointerDown={handleSeatPointerDown}
+                />
+              );
+            })}
+
+            {/* Interior Fixed architectural elements */}
+            {config.fixedElements
+              .filter((el) => el.type !== 'kitchen_zone' && el.type !== 'door' && el.type !== 'window' && el.type !== 'bay_window')
+              .map((el) => (
+                <FixedElementSvg
+                  key={el.id}
+                  el={el}
+                  selected={selection.some((s) => s.kind === 'fixed' && s.id === el.id)}
+                  onPointerDown={handleFixedPointerDown}
+                />
+              ))}
+          </g>
+
           {/* Room outer walls */}
           <path
             d={roomPolyPath}
@@ -612,6 +702,18 @@ export function Editor2D({
             strokeLinejoin="miter"
             pointerEvents="none"
           />
+
+          {/* Wall openings (doors, windows, bay windows) rendered on walls */}
+          {config.fixedElements
+            .filter((el) => el.type === 'door' || el.type === 'window' || el.type === 'bay_window')
+            .map((el) => (
+              <FixedElementSvg
+                key={el.id}
+                el={el}
+                selected={selection.some((s) => s.kind === 'fixed' && s.id === el.id)}
+                onPointerDown={handleFixedPointerDown}
+              />
+            ))}
 
           {/* Room dimensions on walls */}
           {showDimensions && (
@@ -645,107 +747,194 @@ export function Editor2D({
             </g>
           )}
 
-          {/* Kitchen zones rendered below tables */}
-          {config.fixedElements
-            .filter((el) => el.type === 'kitchen_zone')
-            .map((el) => (
-              <FixedElementSvg
-                key={el.id}
-                el={el}
-                selected={selection.some((s) => s.kind === 'fixed' && s.id === el.id)}
-                onPointerDown={handleFixedPointerDown}
-              />
-            ))}
+          {/* Rotation & 8-Handle Resize Gizmo for single selected table or unlocked fixed element */}
+          {activeHandleItem && activeHandleKind && (() => {
+            const hw = activeHandleItem.width / 2;
+            const hd = activeHandleItem.depth / 2;
+            const inv = 1 / zoom;
+            const edgeLen = 24 * inv;
+            const edgeThick = 8 * inv;
+            const cornerSize = 11 * inv;
+            const startResize = (e: React.PointerEvent, handle: ResizeHandle) => {
+              e.stopPropagation();
+              const world = clientToWorld(e.clientX, e.clientY);
+              setDragState({
+                mode: 'resizeItem',
+                kind: activeHandleKind,
+                id: activeHandleItem.id,
+                handle,
+                startWorld: world,
+                initialX: activeHandleItem.x,
+                initialY: activeHandleItem.y,
+                initialW: activeHandleItem.width,
+                initialD: activeHandleItem.depth,
+                rotation: activeHandleItem.rotation,
+              });
+            };
+            const isResizingThis = dragState?.mode === 'resizeItem' && dragState.id === activeHandleItem.id;
+            const isRotatingThis = dragState?.mode === 'rotateItem' && dragState.id === activeHandleItem.id;
 
-          {/* Tables & Seats */}
-          {config.tables.map((table) => {
-            const isTableSelected = selection.some((s) => s.kind === 'table' && s.id === table.id);
-            const selectedSeat = selection.find((s) => s.kind === 'seat' && s.tableId === table.id);
-            const hlSeat = highlightedSeat?.tableId === table.id ? highlightedSeat.seatId : null;
             return (
-              <TableShapeSvg
-                key={table.id}
-                table={table}
-                residentsById={residentsById}
-                selectedTable={isTableSelected}
-                selectedSeatId={selectedSeat?.kind === 'seat' ? selectedSeat.seatId : null}
-                highlightedSeatId={hlSeat}
-                showDimensions={showDimensions}
-                onTablePointerDown={handleTablePointerDown}
-                onSeatPointerDown={handleSeatPointerDown}
-              />
+              <g transform={`translate(${activeHandleItem.x}, ${activeHandleItem.y}) rotate(${activeHandleItem.rotation})`}>
+                {/* Crisp selection frame */}
+                <rect
+                  x={-hw}
+                  y={-hd}
+                  width={activeHandleItem.width}
+                  height={activeHandleItem.depth}
+                  fill="none"
+                  stroke="#0F766E"
+                  strokeWidth={1.6 * inv}
+                  strokeDasharray={`${4 * inv} ${3 * inv}`}
+                  pointerEvents="none"
+                />
+
+                {/* Rotation stem & knob */}
+                <line
+                  x1={0}
+                  y1={-hd - 6 * inv}
+                  x2={0}
+                  y2={-hd - 32 * inv}
+                  stroke="#0F766E"
+                  strokeWidth={1.6 * inv}
+                  strokeDasharray={`${3 * inv} ${2 * inv}`}
+                  pointerEvents="none"
+                />
+                <circle
+                  cx={0}
+                  cy={-hd - 38 * inv}
+                  r={7.5 * inv}
+                  fill="#0F766E"
+                  stroke="#FFFFFF"
+                  strokeWidth={2 * inv}
+                  className="cursor-grab active:cursor-grabbing"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setDragState({
+                      mode: 'rotateItem',
+                      kind: activeHandleKind,
+                      id: activeHandleItem.id,
+                      center: { x: activeHandleItem.x, y: activeHandleItem.y },
+                    });
+                  }}
+                />
+
+                {/* 4 Edge handles: Width (W/E) & Depth (N/S) */}
+                <g className="cursor-ns-resize" onPointerDown={(e) => startResize(e, 'n')}>
+                  <rect x={-edgeLen * 0.7} y={-hd - edgeThick} width={edgeLen * 1.4} height={edgeThick * 2} fill="transparent" />
+                  <rect
+                    x={-edgeLen / 2}
+                    y={-hd - edgeThick / 2}
+                    width={edgeLen}
+                    height={edgeThick}
+                    rx={edgeThick / 2}
+                    fill="#FFFFFF"
+                    stroke="#0F766E"
+                    strokeWidth={1.8 * inv}
+                  />
+                </g>
+                <g className="cursor-ns-resize" onPointerDown={(e) => startResize(e, 's')}>
+                  <rect x={-edgeLen * 0.7} y={hd - edgeThick} width={edgeLen * 1.4} height={edgeThick * 2} fill="transparent" />
+                  <rect
+                    x={-edgeLen / 2}
+                    y={hd - edgeThick / 2}
+                    width={edgeLen}
+                    height={edgeThick}
+                    rx={edgeThick / 2}
+                    fill="#FFFFFF"
+                    stroke="#0F766E"
+                    strokeWidth={1.8 * inv}
+                  />
+                </g>
+                <g className="cursor-ew-resize" onPointerDown={(e) => startResize(e, 'w')}>
+                  <rect x={-hw - edgeThick} y={-edgeLen * 0.7} width={edgeThick * 2} height={edgeLen * 1.4} fill="transparent" />
+                  <rect
+                    x={-hw - edgeThick / 2}
+                    y={-edgeLen / 2}
+                    width={edgeThick}
+                    height={edgeLen}
+                    rx={edgeThick / 2}
+                    fill="#FFFFFF"
+                    stroke="#0F766E"
+                    strokeWidth={1.8 * inv}
+                  />
+                </g>
+                <g className="cursor-ew-resize" onPointerDown={(e) => startResize(e, 'e')}>
+                  <rect x={hw - edgeThick} y={-edgeLen * 0.7} width={edgeThick * 2} height={edgeLen * 1.4} fill="transparent" />
+                  <rect
+                    x={hw - edgeThick / 2}
+                    y={-edgeLen / 2}
+                    width={edgeThick}
+                    height={edgeLen}
+                    rx={edgeThick / 2}
+                    fill="#FFFFFF"
+                    stroke="#0F766E"
+                    strokeWidth={1.8 * inv}
+                  />
+                </g>
+
+                {/* 4 Corner handles: Width + Depth together */}
+                {(
+                  [
+                    ['nw', -hw, -hd, 'cursor-nwse-resize'],
+                    ['ne', hw, -hd, 'cursor-nesw-resize'],
+                    ['sw', -hw, hd, 'cursor-nesw-resize'],
+                    ['se', hw, hd, 'cursor-nwse-resize'],
+                  ] as [ResizeHandle, number, number, string][]
+                ).map(([h, cx, cy, cursorCls]) => (
+                  <g key={h} className={cursorCls} onPointerDown={(e) => startResize(e, h)}>
+                    <rect
+                      x={cx - cornerSize}
+                      y={cy - cornerSize}
+                      width={cornerSize * 2}
+                      height={cornerSize * 2}
+                      fill="transparent"
+                    />
+                    <rect
+                      x={cx - cornerSize / 2}
+                      y={cy - cornerSize / 2}
+                      width={cornerSize}
+                      height={cornerSize}
+                      rx={2.5 * inv}
+                      fill="#FFFFFF"
+                      stroke="#0F766E"
+                      strokeWidth={2 * inv}
+                    />
+                  </g>
+                ))}
+
+                {/* Live dimensions / angle badge while resizing or rotating */}
+                {(isResizingThis || isRotatingThis) && (
+                  <g
+                    transform={`translate(0, ${hd + 24 * inv}) rotate(${-activeHandleItem.rotation})`}
+                    pointerEvents="none"
+                  >
+                    <rect
+                      x={-54 * inv}
+                      y={-11 * inv}
+                      width={108 * inv}
+                      height={22 * inv}
+                      rx={6 * inv}
+                      fill="#0F172A"
+                    />
+                    <text
+                      x={0}
+                      y={4 * inv}
+                      textAnchor="middle"
+                      fontSize={11 * inv}
+                      fontWeight={700}
+                      fill="#FFFFFF"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
+                      {isRotatingThis
+                        ? `${Math.round(activeHandleItem.rotation)}°`
+                        : `${Math.round(activeHandleItem.width)} × ${Math.round(activeHandleItem.depth)} cm`}
+                    </text>
+                  </g>
+                )}
+              </g>
             );
-          })}
-
-          {/* Other Fixed architectural elements on top of walls/floor */}
-          {config.fixedElements
-            .filter((el) => el.type !== 'kitchen_zone')
-            .map((el) => (
-              <FixedElementSvg
-                key={el.id}
-                el={el}
-                selected={selection.some((s) => s.kind === 'fixed' && s.id === el.id)}
-                onPointerDown={handleFixedPointerDown}
-              />
-            ))}
-
-          {/* Rotation & Resize Gizmo for single selected table or unlocked fixed element */}
-          {activeHandleItem && activeHandleKind && (
-            <g transform={`translate(${activeHandleItem.x}, ${activeHandleItem.y}) rotate(${activeHandleItem.rotation})`}>
-              {/* Rotation stem */}
-              <line
-                x1={0}
-                y1={-activeHandleItem.depth / 2}
-                x2={0}
-                y2={-activeHandleItem.depth / 2 - 34}
-                stroke="#0F766E"
-                strokeWidth={1.6}
-                strokeDasharray="3 2"
-              />
-              <circle
-                cx={0}
-                cy={-activeHandleItem.depth / 2 - 38}
-                r={8}
-                fill="#0F766E"
-                stroke="#FFFFFF"
-                strokeWidth={2}
-                className="cursor-grab"
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  setDragState({
-                    mode: 'rotateItem',
-                    kind: activeHandleKind,
-                    id: activeHandleItem.id,
-                    center: { x: activeHandleItem.x, y: activeHandleItem.y },
-                  });
-                }}
-              />
-              {/* Bottom-right resize knob */}
-              <rect
-                x={activeHandleItem.width / 2 - 6}
-                y={activeHandleItem.depth / 2 - 6}
-                width={12}
-                height={12}
-                rx={2}
-                fill="#FFFFFF"
-                stroke="#0F766E"
-                strokeWidth={2}
-                className="cursor-nwse-resize"
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  const world = clientToWorld(e.clientX, e.clientY);
-                  setDragState({
-                    mode: 'resizeItem',
-                    kind: activeHandleKind,
-                    id: activeHandleItem.id,
-                    startWorld: world,
-                    initialW: activeHandleItem.width,
-                    initialD: activeHandleItem.depth,
-                  });
-                }}
-              />
-            </g>
-          )}
+          })()}
 
           {/* Room polygon vertex editing handles */}
           {editRoomShape &&
@@ -877,6 +1066,52 @@ export function Editor2D({
           {lockAllFixed ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
           Fixes
         </button>
+
+        <div className="w-px h-5 bg-slate-200 mx-1" />
+
+        <div
+          className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-50 border border-slate-200"
+          title="Taille du cercle photo des résidents"
+        >
+          <User className="w-3.5 h-3.5 text-teal-700" />
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateConfig(
+                (c) => ({
+                  ...c,
+                  photoRadius: Math.max(12, (c.photoRadius ?? 23) - 2),
+                  updatedAt: new Date().toISOString(),
+                }),
+                true,
+              )
+            }
+            className="p-1 rounded hover:bg-slate-200/70 text-slate-700"
+            title="Réduire la taille des photos"
+          >
+            <Minus className="w-3 h-3" />
+          </button>
+          <span className="text-[11px] font-mono-nums font-semibold text-slate-700 w-6 text-center">
+            {config.photoRadius ?? 23}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateConfig(
+                (c) => ({
+                  ...c,
+                  photoRadius: Math.min(48, (c.photoRadius ?? 23) + 2),
+                  updatedAt: new Date().toISOString(),
+                }),
+                true,
+              )
+            }
+            className="p-1 rounded hover:bg-slate-200/70 text-slate-700"
+            title="Agrandir la taille des photos"
+          >
+            <Plus className="w-3 h-3" />
+          </button>
+        </div>
 
         <div className="w-px h-5 bg-slate-200 mx-1" />
 

@@ -16,13 +16,13 @@ import {
 } from 'lucide-react';
 import { CompareView } from './components/CompareView';
 import { Editor2D } from './components/Editor2D';
-import { ExportModal } from './components/ExportModal';
+import { ExportModal, CustomPrintHeader } from './components/ExportModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LeftPalette } from './components/LeftPalette';
 import { LibraryView } from './components/LibraryView';
 import { ResidentsView } from './components/ResidentsView';
 import { FixedElementSvg, TableShapeSvg } from './components/TableShapeSvg';
-import { CameraPreset3D, View3D } from './components/View3D';
+import { View3D } from './components/View3D';
 import { createInitialAppState, FIXED_ELEMENT_CATALOG } from './data/defaults';
 import { PMR_NORMALIZED_POINTS, PMR_TABLE_DEFAULT_DEPTH, PMR_TABLE_DEFAULT_WIDTH } from './data/pmrGeometry';
 import {
@@ -57,14 +57,24 @@ export function App() {
   const [statusMessage, setStatusMessage] = useState<string>('Stockage local actif');
 
   // Inline modal states for creating/renaming houses & configs without window.prompt
-  const [houseModal, setHouseModal] = useState<{ mode: 'create' | 'rename'; name: string } | null>(null);
+  const [houseModal, setHouseModal] = useState<{
+    mode: 'create' | 'rename' | 'batch';
+    name: string;
+    batchNames: string;
+    width: number;
+    depth: number;
+  } | null>(null);
   const [configModal, setConfigModal] = useState<{ mode: 'create' | 'rename'; name: string } | null>(null);
+  const [customHeader, setCustomHeader] = useState<CustomPrintHeader>({
+    enabled: true,
+    title: '',
+    subtitle: '',
+  });
 
   // Undo / Redo stacks for configuration edits
   const [undoStack, setUndoStack] = useState<RoomConfiguration[]>([]);
   const [redoStack, setRedoStack] = useState<RoomConfiguration[]>([]);
   const restoreInputRef = useRef<HTMLInputElement>(null);
-  const capture3DRef = useRef<((preset?: CameraPreset3D) => string | null) | null>(null);
 
   // Load persisted IndexedDB / localStorage data on mount
   useEffect(() => {
@@ -376,8 +386,59 @@ export function App() {
   // House CRUD
   const handleSaveHouseModal = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!houseModal || !houseModal.name.trim()) return;
-    if (houseModal.mode === 'create') {
+    if (!houseModal) return;
+    if (houseModal.mode === 'batch') {
+      const names = houseModal.batchNames
+        .split(/\r?\n/)
+        .map((n) => n.trim())
+        .filter(Boolean);
+      if (names.length === 0) return;
+
+      const w = Math.max(250, houseModal.width || 1000);
+      const d = Math.max(250, houseModal.depth || 750);
+      const newHouses: House[] = [];
+      const newConfigs: RoomConfiguration[] = [];
+
+      for (const nm of names) {
+        const hId = uid('house');
+        const cfgId = uid('cfg');
+        newHouses.push({
+          id: hId,
+          name: nm,
+          activeConfigId: cfgId,
+          room: {
+            shapeMode: 'rectangle',
+            width: w,
+            depth: d,
+            points: [
+              { x: 0, y: 0 },
+              { x: w, y: 0 },
+              { x: w, y: d },
+              { x: 0, y: d },
+            ],
+            floorStyle: 'oak',
+            wallThickness: 18,
+          },
+        });
+        newConfigs.push({
+          id: cfgId,
+          houseId: hId,
+          name: 'Repas habituel',
+          updatedAt: new Date().toISOString(),
+          tables: [],
+          fixedElements: [],
+        });
+      }
+
+      setState((prev) => ({
+        ...prev,
+        houses: [...prev.houses, ...newHouses],
+        configurations: [...prev.configurations, ...newConfigs],
+        activeHouseId: newHouses[0].id,
+      }));
+      setSelection([]);
+    } else if (houseModal.mode === 'create') {
+      if (!houseModal.name.trim()) return;
       const hId = uid('house');
       const cfgId = uid('cfg');
       const newHouse: House = {
@@ -414,6 +475,7 @@ export function App() {
       }));
       setSelection([]);
     } else {
+      if (!houseModal.name.trim()) return;
       setState((prev) => ({
         ...prev,
         houses: prev.houses.map((h) => (h.id === prev.activeHouseId ? { ...h, name: houseModal.name.trim() } : h)),
@@ -605,15 +667,31 @@ export function App() {
             </select>
             <button
               type="button"
-              onClick={() => setHouseModal({ mode: 'create', name: `Maison ${state.houses.length + 1}` })}
+              onClick={() =>
+                setHouseModal({
+                  mode: 'create',
+                  name: `Maison ${state.houses.length + 1}`,
+                  batchNames: 'M3\nM4\nM5\nM6',
+                  width: 1000,
+                  depth: 750,
+                })
+              }
               className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
-              title="Ajouter une maison"
+              title="Ajouter une ou plusieurs maisons"
             >
               <FolderPlus className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => setHouseModal({ mode: 'rename', name: activeHouse.name })}
+              onClick={() =>
+                setHouseModal({
+                  mode: 'rename',
+                  name: activeHouse.name,
+                  batchNames: '',
+                  width: activeHouse.room.width,
+                  depth: activeHouse.room.depth,
+                })
+              }
               className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600"
               title="Renommer cette maison"
             >
@@ -900,6 +978,12 @@ export function App() {
                     true,
                   )
                 }
+                onUpdatePhotoRadius={(radius) =>
+                  updateActiveConfig(
+                    (c) => ({ ...c, photoRadius: radius, updatedAt: new Date().toISOString() }),
+                    false,
+                  )
+                }
                 onSelect={setSelection}
               />
             )}
@@ -923,9 +1007,13 @@ export function App() {
                 true,
               )
             }
-            onExportPngReady={(fn) => {
-              capture3DRef.current = fn;
-            }}
+            onUpdatePhotoRadius={(radius) =>
+              updateActiveConfig(
+                (c) => ({ ...c, photoRadius: radius, updatedAt: new Date().toISOString() }),
+                true,
+              )
+            }
+            onExportPngReady={undefined}
           />
         )}
 
@@ -937,6 +1025,9 @@ export function App() {
             residents={state.residents}
             onAddResident={(res: Resident) =>
               setState((prev) => ({ ...prev, residents: [...prev.residents, res] }))
+            }
+            onAddResidentsBatch={(items: Resident[]) =>
+              setState((prev) => ({ ...prev, residents: [...prev.residents, ...items] }))
             }
             onUpdateResident={(res: Resident) =>
               setState((prev) => ({
@@ -998,56 +1089,55 @@ export function App() {
       {/* PRINT-ONLY CLEAN ARCHITECTURAL SHEET */}
       {activeConfig && (
         <div className="hidden print-only p-4 bg-white">
-          <div className="flex justify-between items-baseline border-b border-slate-300 pb-2 mb-3">
-            <div>
-              <h1 className="text-lg font-bold text-slate-900">
-                PlanRepas MAS — {activeHouse.name}
-              </h1>
-              <div className="text-xs text-slate-600">
-                Configuration : {activeConfig.name} · Dimensions : {(printBounds.width / 100).toFixed(2)} m ×{' '}
-                {(printBounds.depth / 100).toFixed(2)} m
-              </div>
+          {customHeader.enabled && (customHeader.title.trim() || customHeader.subtitle.trim()) && (
+            <div className="border-b border-slate-300 pb-2 mb-3">
+              {customHeader.title.trim() && (
+                <h1 className="text-lg font-bold text-slate-900">{customHeader.title}</h1>
+              )}
+              {customHeader.subtitle.trim() && (
+                <div className="text-xs text-slate-600">{customHeader.subtitle}</div>
+              )}
             </div>
-            <div className="text-xs text-slate-500">
-              Imprimé le {new Date().toLocaleDateString('fr-FR')}
-            </div>
-          </div>
+          )}
 
           <svg
             viewBox={`${printBounds.minX - 70} ${printBounds.minY - 70} ${printBounds.width + 140} ${printBounds.depth + 140}`}
-            className="w-full h-[145mm]"
+            className="w-full h-[155mm]"
           >
-            <path d={printPolyPath} fill="#FAF5EE" stroke="#1E293B" strokeWidth={16} />
-            {activeConfig.fixedElements
-              .filter((f) => f.type === 'kitchen_zone')
-              .map((f) => (
-                <FixedElementSvg key={f.id} el={f} />
+            <defs>
+              <clipPath id="printRoomClip">
+                <path d={printPolyPath} />
+              </clipPath>
+            </defs>
+            <path d={printPolyPath} fill="#FAF5EE" />
+            <g clipPath="url(#printRoomClip)">
+              {activeConfig.fixedElements
+                .filter((f) => f.type === 'kitchen_zone')
+                .map((f) => (
+                  <FixedElementSvg key={f.id} el={f} />
+                ))}
+              {activeConfig.tables.map((t) => (
+                <TableShapeSvg
+                  key={t.id}
+                  table={t}
+                  residentsById={residentsById}
+                  showDimensions
+                  defaultPhotoRadius={activeConfig.photoRadius ?? 23}
+                />
               ))}
-            {activeConfig.tables.map((t) => (
-              <TableShapeSvg key={t.id} table={t} residentsById={residentsById} showDimensions />
-            ))}
+              {activeConfig.fixedElements
+                .filter((f) => f.type !== 'kitchen_zone' && f.type !== 'door' && f.type !== 'window' && f.type !== 'bay_window')
+                .map((f) => (
+                  <FixedElementSvg key={f.id} el={f} />
+                ))}
+            </g>
+            <path d={printPolyPath} fill="none" stroke="#1E293B" strokeWidth={16} />
             {activeConfig.fixedElements
-              .filter((f) => f.type !== 'kitchen_zone')
+              .filter((f) => f.type === 'door' || f.type === 'window' || f.type === 'bay_window')
               .map((f) => (
                 <FixedElementSvg key={f.id} el={f} />
               ))}
           </svg>
-
-          <div className="mt-3 pt-2 border-t border-slate-300 grid grid-cols-3 gap-3 text-[11px]">
-            {activeConfig.tables.map((t) => (
-              <div key={t.id}>
-                <span className="font-bold">{t.name} : </span>
-                <span>
-                  {t.seats
-                    .map((s) => {
-                      const r = s.residentId ? residentsById.get(s.residentId) : null;
-                      return r ? `${r.firstName} ${r.lastName.charAt(0)}.` : 'Libre';
-                    })
-                    .join(', ')}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
@@ -1057,34 +1147,106 @@ export function App() {
           house={activeHouse}
           config={activeConfig}
           residents={state.residents}
+          customHeader={customHeader}
+          onChangeCustomHeader={setCustomHeader}
+          onUpdatePhotoRadius={(radius) =>
+            updateActiveConfig(
+              (c) => ({ ...c, photoRadius: radius, updatedAt: new Date().toISOString() }),
+              false,
+            )
+          }
           onClose={() => setShowExportModal(false)}
-          onCapture3D={(p) => capture3DRef.current?.(p) ?? null}
-          is3DActive={viewMode === 'view3d'}
-          onSwitchTo3D={() => setViewMode('view3d')}
         />
       )}
 
-      {/* HOUSE CREATE/RENAME MODAL */}
+      {/* HOUSE CREATE / BATCH / RENAME MODAL */}
       {houseModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4 no-print">
-          <form onSubmit={handleSaveHouseModal} className="bg-white rounded-xl border border-slate-200 shadow-lg p-5 w-full max-w-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">
-              {houseModal.mode === 'create' ? 'Nouvelle maison' : 'Renommer la maison'}
-            </h3>
-            <input
-              type="text"
-              autoFocus
-              required
-              value={houseModal.name}
-              onChange={(e) => setHouseModal({ ...houseModal, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
-            />
+          <form onSubmit={handleSaveHouseModal} className="bg-white rounded-xl border border-slate-200 shadow-lg p-5 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                {houseModal.mode === 'rename' ? 'Renommer la maison' : 'Ajouter des maisons'}
+              </h3>
+              {houseModal.mode !== 'rename' && (
+                <div className="flex gap-1 p-0.5 bg-slate-100 rounded-md">
+                  <button
+                    type="button"
+                    onClick={() => setHouseModal({ ...houseModal, mode: 'create' })}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded ${
+                      houseModal.mode === 'create' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Une maison
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHouseModal({ ...houseModal, mode: 'batch' })}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded ${
+                      houseModal.mode === 'batch' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Plusieurs maisons
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {houseModal.mode === 'batch' ? (
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-600">Noms des maisons (1 par ligne)</span>
+                  <textarea
+                    rows={5}
+                    autoFocus
+                    required
+                    value={houseModal.batchNames}
+                    onChange={(e) => setHouseModal({ ...houseModal, batchNames: e.target.value })}
+                    placeholder={'M3\nM4\nM5\nM6'}
+                    className="mt-1 w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-[11px] font-medium text-slate-500">Largeur par défaut (cm)</span>
+                    <input
+                      type="number"
+                      min={250}
+                      max={3000}
+                      value={houseModal.width}
+                      onChange={(e) => setHouseModal({ ...houseModal, width: Number(e.target.value) || 1000 })}
+                      className="mt-1 w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono-nums"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] font-medium text-slate-500">Profondeur par défaut (cm)</span>
+                    <input
+                      type="number"
+                      min={250}
+                      max={3000}
+                      value={houseModal.depth}
+                      onChange={(e) => setHouseModal({ ...houseModal, depth: Number(e.target.value) || 750 })}
+                      className="mt-1 w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono-nums"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <input
+                type="text"
+                autoFocus
+                required
+                value={houseModal.name}
+                onChange={(e) => setHouseModal({ ...houseModal, name: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
+              />
+            )}
+
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setHouseModal(null)} className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">
                 Annuler
               </button>
               <button type="submit" className="px-4 py-1.5 text-xs font-semibold bg-teal-700 text-white rounded-lg hover:bg-teal-800">
-                Valider
+                {houseModal.mode === 'batch' ? 'Créer les maisons' : 'Valider'}
               </button>
             </div>
           </form>

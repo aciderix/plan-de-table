@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { FixedElement, Resident, Seat, TableItem } from '../types/plan';
 import { getInitials, getTableLocalPolygon } from '../utils/geometry';
 
@@ -11,6 +11,7 @@ interface TableShapeSvgProps {
   showDimensions?: boolean;
   showResidentNames?: boolean;
   showResidentPhotos?: boolean;
+  defaultPhotoRadius?: number;
   onTablePointerDown?: (e: React.PointerEvent, tableId: string) => void;
   onSeatPointerDown?: (e: React.PointerEvent, tableId: string, seatId: string) => void;
 }
@@ -24,6 +25,7 @@ export function TableShapeSvg({
   showDimensions = true,
   showResidentNames = true,
   showResidentPhotos = true,
+  defaultPhotoRadius = 23,
   onTablePointerDown,
   onSeatPointerDown,
 }: TableShapeSvgProps) {
@@ -85,7 +87,7 @@ export function TableShapeSvg({
         )}
       </g>
 
-      {/* Seats */}
+      {/* Seats: photo & name directly without chair/wheelchair graphics */}
       {table.seats.map((seat) => (
         <SeatSvg
           key={seat.id}
@@ -96,6 +98,7 @@ export function TableShapeSvg({
           isDropTarget={highlightedSeatId === seat.id}
           showResidentNames={showResidentNames}
           showResidentPhotos={showResidentPhotos}
+          defaultPhotoRadius={defaultPhotoRadius}
           onPointerDown={(e) => onSeatPointerDown?.(e, table.id, seat.id)}
         />
       ))}
@@ -111,6 +114,7 @@ interface SeatSvgProps {
   isDropTarget: boolean;
   showResidentNames: boolean;
   showResidentPhotos: boolean;
+  defaultPhotoRadius: number;
   onPointerDown?: (e: React.PointerEvent) => void;
 }
 
@@ -122,12 +126,17 @@ function SeatSvg({
   isDropTarget,
   showResidentNames,
   showResidentPhotos,
+  defaultPhotoRadius,
   onPointerDown,
 }: SeatSvgProps) {
+  const uid = useId().replace(/:/g, '_');
   const occupied = Boolean(resident);
   const accent = resident?.color || '#0F766E';
   const totalRot = tableRotation + seat.angle;
-  const clipId = `clip_${seat.id}`;
+  const clipId = `clip_${seat.id}_${uid}`;
+  const avatarR = occupied ? Math.max(10, Math.min(60, seat.photoRadius ?? defaultPhotoRadius)) : 15;
+  const innerR = Math.max(4, avatarR - Math.max(1.5, Math.min(3, avatarR * 0.1)));
+  const ringStroke = Math.max(1.8, Math.min(3.5, avatarR * 0.11));
 
   return (
     <g
@@ -140,8 +149,8 @@ function SeatSvg({
         <circle
           cx={0}
           cy={0}
-          r={seat.type === 'wheelchair' ? 36 : 28}
-          fill="rgba(15, 118, 110, 0.14)"
+          r={avatarR + 9}
+          fill="rgba(15, 118, 110, 0.16)"
           stroke="#0F766E"
           strokeWidth={2.5}
           strokeDasharray="4 3"
@@ -153,82 +162,44 @@ function SeatSvg({
         <circle
           cx={0}
           cy={0}
-          r={seat.type === 'wheelchair' ? 34 : 25}
+          r={avatarR + 6}
           fill="none"
           stroke="#0F766E"
-          strokeWidth={2}
+          strokeWidth={2.2}
           strokeDasharray="4 2"
         />
       )}
 
-      {seat.type === 'wheelchair' ? (
-        <g>
-          {/* Wheelchair footprint & wheels (facing -Y by default at angle 0) */}
-          <rect
-            x={-24}
-            y={-20}
-            width={48}
-            height={42}
-            rx={8}
-            fill={occupied ? accent : '#FFFFFF'}
-            fillOpacity={occupied ? 0.14 : 0.92}
-            stroke={occupied ? accent : '#D97706'}
-            strokeWidth={occupied ? 2.2 : 1.6}
-          />
-          {/* Left & right big wheels */}
-          <rect x={-28} y={-14} width={5} height={32} rx={2.5} fill={occupied ? accent : '#64748B'} />
-          <rect x={23} y={-14} width={5} height={32} rx={2.5} fill={occupied ? accent : '#64748B'} />
-          {/* Backrest push bar (at +Y, behind user facing -Y) */}
-          <rect x={-20} y={18} width={40} height={6} rx={3} fill={occupied ? accent : '#475569'} />
-          {/* Footrests at front (-Y) */}
-          <rect x={-16} y={-24} width={12} height={4} rx={1.5} fill="#94A3B8" />
-          <rect x={4} y={-24} width={12} height={4} rx={1.5} fill="#94A3B8" />
-        </g>
-      ) : (
-        <g>
-          {/* Standard chair facing -Y */}
-          <rect
-            x={-18}
-            y={-16}
-            width={36}
-            height={32}
-            rx={6}
-            fill={occupied ? accent : '#FFFFFF'}
-            fillOpacity={occupied ? 0.14 : 0.92}
-            stroke={occupied ? accent : '#64748B'}
-            strokeWidth={occupied ? 2.2 : 1.5}
-          />
-          {/* Chair backrest at +Y */}
-          <rect x={-18} y={12} width={36} height={6} rx={3} fill={occupied ? accent : '#475569'} />
-        </g>
-      )}
-
-      {/* Occupied resident avatar or free badge */}
+      {/* Counter-rotated upright portrait & name for maximum legibility */}
       <g transform={`rotate(${-totalRot})`}>
         {occupied && resident ? (
           <g>
             <defs>
               <clipPath id={clipId}>
-                <circle cx={0} cy={0} r={13} />
+                <circle cx={0} cy={0} r={innerR} />
               </clipPath>
             </defs>
-            <circle cx={0} cy={0} r={14} fill={accent} stroke="#FFFFFF" strokeWidth={2} />
+            {/* Subtle drop shadow */}
+            <circle cx={0} cy={2} r={avatarR} fill="rgba(15, 23, 42, 0.16)" />
+            {/* Colored ring */}
+            <circle cx={0} cy={0} r={avatarR} fill={accent} stroke="#FFFFFF" strokeWidth={ringStroke} />
+
             {showResidentPhotos && resident.photo ? (
               <image
                 href={resident.photo}
-                x={-13}
-                y={-13}
-                width={26}
-                height={26}
+                x={-innerR}
+                y={-innerR}
+                width={innerR * 2}
+                height={innerR * 2}
                 clipPath={`url(#${clipId})`}
                 preserveAspectRatio="xMidYMid slice"
               />
             ) : (
               <text
                 x={0}
-                y={4}
+                y={Math.round(avatarR * 0.22)}
                 textAnchor="middle"
-                fontSize={10}
+                fontSize={Math.max(9, Math.round(avatarR * 0.58))}
                 fontWeight={700}
                 fill="#FFFFFF"
                 style={{ fontFamily: 'var(--font-display)' }}
@@ -238,43 +209,54 @@ function SeatSvg({
             )}
 
             {showResidentNames && (
-              <g transform="translate(0, 23)">
+              <g transform={`translate(0, ${avatarR + 11})`}>
                 <rect
-                  x={-38}
-                  y={-8}
-                  width={76}
-                  height={16}
-                  rx={4}
-                  fill="rgba(255, 255, 255, 0.94)"
+                  x={-52}
+                  y={-9.5}
+                  width={104}
+                  height={19}
+                  rx={5}
+                  fill="rgba(255, 255, 255, 0.96)"
                   stroke={accent}
-                  strokeWidth={1}
+                  strokeWidth={1.3}
                 />
                 <text
                   x={0}
-                  y={3}
+                  y={3.5}
                   textAnchor="middle"
-                  fontSize={9.5}
-                  fontWeight={600}
+                  fontSize={11}
+                  fontWeight={700}
                   fill="#0F172A"
                   style={{ fontFamily: 'var(--font-sans)' }}
                 >
-                  {`${resident.firstName} ${resident.lastName.charAt(0)}.`.slice(0, 14)}
+                  {`${resident.firstName} ${resident.lastName}`.slice(0, 17)}
                 </text>
               </g>
             )}
           </g>
         ) : (
-          <text
-            x={0}
-            y={3}
-            textAnchor="middle"
-            fontSize={8.5}
-            fontWeight={600}
-            fill={seat.type === 'wheelchair' ? '#B45309' : '#64748B'}
-            style={{ fontFamily: 'var(--font-sans)' }}
-          >
-            {seat.type === 'wheelchair' ? 'PMR' : 'Libre'}
-          </text>
+          <g>
+            <circle
+              cx={0}
+              cy={0}
+              r={avatarR}
+              fill="rgba(255, 255, 255, 0.9)"
+              stroke={seat.type === 'wheelchair' ? '#D97706' : '#94A3B8'}
+              strokeWidth={1.8}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={0}
+              y={3.5}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={600}
+              fill={seat.type === 'wheelchair' ? '#B45309' : '#64748B'}
+              style={{ fontFamily: 'var(--font-sans)' }}
+            >
+              {seat.type === 'wheelchair' ? 'PMR' : 'Libre'}
+            </text>
+          </g>
         )}
       </g>
     </g>
@@ -312,11 +294,8 @@ export function FixedElementSvg({ el, selected = false, onPointerDown }: FixedEl
 
       {el.type === 'door' && (
         <g transform={el.flipSwing ? 'scale(-1, 1)' : undefined}>
-          {/* Door opening frame */}
           <rect x={-hw} y={-hd} width={el.width} height={el.depth} fill="#FFFFFF" stroke={stroke} strokeWidth={1.2} />
-          {/* Door leaf */}
           <line x1={-hw} y1={hd} x2={-hw} y2={hd + el.width * 0.92} stroke="#0F172A" strokeWidth={3} />
-          {/* Swing arc */}
           <path
             d={`M ${-hw} ${hd + el.width * 0.92} A ${el.width * 0.92} ${el.width * 0.92} 0 0 0 ${hw - el.width * 0.08} ${hd}`}
             fill="rgba(14, 165, 233, 0.08)"
@@ -418,9 +397,9 @@ export function FixedElementSvg({ el, selected = false, onPointerDown }: FixedEl
           x={0}
           y={el.type === 'door' ? -hd - 8 : 3}
           textAnchor="middle"
-          fontSize={9.5}
+          fontSize={10}
           fontWeight={600}
-          fill="#334155"
+          fill="#1E293B"
           style={{ fontFamily: 'var(--font-sans)' }}
         >
           {el.label}

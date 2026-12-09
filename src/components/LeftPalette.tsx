@@ -162,7 +162,7 @@ export function LeftPalette({
                     <div className="w-11 h-9 rounded bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
                       {tpl.shape === 'pmr' ? (
                         <img
-                          src="/images/table-pmr.png"
+                          src={`${import.meta.env.BASE_URL}images/table-pmr.png`}
                           alt={tpl.name}
                           className="w-full h-full object-contain p-0.5"
                           referrerPolicy="no-referrer"

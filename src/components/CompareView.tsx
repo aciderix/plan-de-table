@@ -25,28 +25,44 @@ function ConfigMiniPlan({
   const polyPath = poly.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') + ' Z';
   const pad = 65;
 
+  const clipId = `cmp_clip_${config.id}`;
+
   return (
     <svg
       viewBox={`${bounds.minX - pad} ${bounds.minY - pad} ${bounds.width + pad * 2} ${bounds.depth + pad * 2}`}
       className="w-full h-72 bg-slate-50 rounded-lg border border-slate-200"
     >
-      <path d={polyPath} fill="#FAF5EE" stroke="#1E293B" strokeWidth={house.room.wallThickness || 16} />
-      {config.fixedElements
-        .filter((f) => f.type === 'kitchen_zone')
-        .map((f) => (
-          <FixedElementSvg key={f.id} el={f} />
+      <defs>
+        <clipPath id={clipId}>
+          <path d={polyPath} />
+        </clipPath>
+      </defs>
+      <path d={polyPath} fill="#FAF5EE" />
+      <g clipPath={`url(#${clipId})`}>
+        {config.fixedElements
+          .filter((f) => f.type === 'kitchen_zone')
+          .map((f) => (
+            <FixedElementSvg key={f.id} el={f} />
+          ))}
+        {config.tables.map((t) => (
+          <TableShapeSvg
+            key={t.id}
+            table={t}
+            residentsById={residentsById}
+            showDimensions={false}
+            showResidentPhotos={true}
+            defaultPhotoRadius={config.photoRadius ?? 23}
+          />
         ))}
-      {config.tables.map((t) => (
-        <TableShapeSvg
-          key={t.id}
-          table={t}
-          residentsById={residentsById}
-          showDimensions={false}
-          showResidentPhotos={false}
-        />
-      ))}
+        {config.fixedElements
+          .filter((f) => f.type !== 'kitchen_zone' && f.type !== 'door' && f.type !== 'window' && f.type !== 'bay_window')
+          .map((f) => (
+            <FixedElementSvg key={f.id} el={f} />
+          ))}
+      </g>
+      <path d={polyPath} fill="none" stroke="#1E293B" strokeWidth={house.room.wallThickness || 16} />
       {config.fixedElements
-        .filter((f) => f.type !== 'kitchen_zone')
+        .filter((f) => f.type === 'door' || f.type === 'window' || f.type === 'bay_window')
         .map((f) => (
           <FixedElementSvg key={f.id} el={f} />
         ))}

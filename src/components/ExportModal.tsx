@@ -1,35 +1,45 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Box, Download, FileImage, FileText, Printer, X } from 'lucide-react';
 import { House, Resident, RoomConfiguration } from '../types/plan';
-import { exportPlan2D } from '../utils/exportUtils';
+import { exportPlan2D, exportPlan3D } from '../utils/exportUtils';
 import { getRoomBounds, getRoomPolygon } from '../utils/geometry';
-import { CameraPreset3D } from './View3D';
+import { CameraPreset3D } from '../utils/scene3d';
 import { FixedElementSvg, TableShapeSvg } from './TableShapeSvg';
+
+export interface CustomPrintHeader {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+}
 
 interface ExportModalProps {
   house: House;
   config: RoomConfiguration;
   residents: Resident[];
+  customHeader: CustomPrintHeader;
+  onChangeCustomHeader: (h: CustomPrintHeader) => void;
+  onUpdatePhotoRadius: (radius: number) => void;
   onClose: () => void;
-  onCapture3D?: (preset: CameraPreset3D) => string | null;
-  is3DActive: boolean;
-  onSwitchTo3D: () => void;
 }
 
 export function ExportModal({
   house,
   config,
   residents,
+  customHeader,
+  onChangeCustomHeader,
+  onUpdatePhotoRadius,
   onClose,
-  onCapture3D,
-  is3DActive,
-  onSwitchTo3D,
 }: ExportModalProps) {
   const [showDimensions, setShowDimensions] = useState(true);
   const [showResidentNames, setShowResidentNames] = useState(true);
   const [showResidentPhotos, setShowResidentPhotos] = useState(true);
-  const [includeLegend, setIncludeLegend] = useState(true);
-  const [scaleMode, setScaleMode] = useState<'fit' | '1:50' | '1:100'>('fit');
+  const [includeLegend, setIncludeLegend] = useState(false);
+
+  const [preset3D, setPreset3D] = useState<CameraPreset3D>('isometric');
+  const [show3DPhotosNames, setShow3DPhotosNames] = useState(true);
+  const [show3DAnnotations, setShow3DAnnotations] = useState(true);
+
   const [exporting, setExporting] = useState(false);
 
   const previewSvgRef = useRef<SVGSVGElement>(null);
@@ -45,25 +55,31 @@ export function ExportModal({
     try {
       await exportPlan2D(previewSvgRef.current, house, config, residents, {
         format,
-        showDimensions,
-        showResidentNames,
-        showResidentPhotos,
+        showCustomHeader: customHeader.enabled,
+        customTitle: customHeader.title,
+        customSubtitle: customHeader.subtitle,
         includeLegend,
-        scaleMode,
       });
     } finally {
       setExporting(false);
     }
   };
 
-  const handle3DCapture = (preset: CameraPreset3D, label: string) => {
-    if (!onCapture3D) return;
-    const dataUrl = onCapture3D(preset);
-    if (!dataUrl) return;
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `planrepas-3d-${label}-${house.name.toLowerCase().replace(/\s+/g, '-')}.png`;
-    a.click();
+  const handle3D = async (format: 'png' | 'jpeg' | 'pdf') => {
+    setExporting(true);
+    try {
+      await exportPlan3D(house, config, residents, {
+        format,
+        preset: preset3D,
+        showResidentBadges: show3DPhotosNames,
+        showAnnotations: show3DAnnotations,
+        showCustomHeader: customHeader.enabled,
+        customTitle: customHeader.title,
+        customSubtitle: customHeader.subtitle,
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handlePrint = () => {
@@ -72,35 +88,70 @@ export function ExportModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Exporter & imprimer le plan</h2>
+            <h2 className="text-base font-bold text-slate-900">Exporter & imprimer</h2>
             <p className="text-xs text-slate-500">
               {house.name} · {config.name}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Live print sheet preview */}
-          <div className="lg:col-span-7 space-y-3">
-            <div className="text-xs font-semibold text-slate-500">Aperçu du document 2D</div>
-            <div className="border border-slate-200 rounded-xl p-4 bg-white shadow-xs space-y-3">
-              <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{house.name}</div>
-                  <div className="text-xs text-slate-500">
-                    {config.name} · {(bounds.width / 100).toFixed(2)} m × {(bounds.depth / 100).toFixed(2)} m
-                  </div>
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  {new Date().toLocaleDateString('fr-FR')}
-                </div>
+          {/* Live print sheet preview & custom header */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800">Texte personnalisé du document</span>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customHeader.enabled}
+                    onChange={(e) => onChangeCustomHeader({ ...customHeader, enabled: e.target.checked })}
+                    className="accent-teal-700"
+                  />
+                  Afficher le texte
+                </label>
               </div>
+              {customHeader.enabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={customHeader.title}
+                    onChange={(e) => onChangeCustomHeader({ ...customHeader, title: e.target.value })}
+                    placeholder="Titre libre (ex. Salle à manger M6)"
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
+                  />
+                  <input
+                    type="text"
+                    value={customHeader.subtitle}
+                    onChange={(e) => onChangeCustomHeader({ ...customHeader, subtitle: e.target.value })}
+                    placeholder="Sous-titre / note libre (facultatif)"
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="border border-slate-200 rounded-xl p-4 bg-white shadow-xs space-y-3">
+              {customHeader.enabled && (customHeader.title.trim() || customHeader.subtitle.trim()) && (
+                <div className="border-b border-slate-100 pb-2">
+                  {customHeader.title.trim() && (
+                    <div className="text-sm font-bold text-slate-900">{customHeader.title}</div>
+                  )}
+                  {customHeader.subtitle.trim() && (
+                    <div className="text-xs text-slate-600">{customHeader.subtitle}</div>
+                  )}
+                </div>
+              )}
 
               <svg
                 ref={previewSvgRef}
@@ -109,6 +160,11 @@ export function ExportModal({
                 viewBox={`${bounds.minX - pad} ${bounds.minY - pad} ${bounds.width + pad * 2} ${bounds.depth + pad * 2}`}
                 className="w-full h-auto max-h-[340px] bg-white"
               >
+                <defs>
+                  <clipPath id="exportRoomClip">
+                    <path d={polyPath} />
+                  </clipPath>
+                </defs>
                 <rect
                   x={bounds.minX - pad}
                   y={bounds.minY - pad}
@@ -119,9 +175,47 @@ export function ExportModal({
                 <path
                   d={polyPath}
                   fill={house.room.floorStyle === 'oak' ? '#FAF5EE' : '#F8FAFC'}
+                />
+
+                <g clipPath="url(#exportRoomClip)">
+                  {config.fixedElements
+                    .filter((f) => f.type === 'kitchen_zone')
+                    .map((f) => (
+                      <FixedElementSvg key={f.id} el={f} />
+                    ))}
+
+                  {config.tables.map((t) => (
+                    <TableShapeSvg
+                      key={t.id}
+                      table={t}
+                      residentsById={residentsById}
+                      showDimensions={showDimensions}
+                      showResidentNames={showResidentNames}
+                      showResidentPhotos={showResidentPhotos}
+                      defaultPhotoRadius={config.photoRadius ?? 23}
+                    />
+                  ))}
+
+                  {config.fixedElements
+                    .filter((f) => f.type !== 'kitchen_zone' && f.type !== 'door' && f.type !== 'window' && f.type !== 'bay_window')
+                    .map((f) => (
+                      <FixedElementSvg key={f.id} el={f} />
+                    ))}
+                </g>
+
+                <path
+                  d={polyPath}
+                  fill="none"
                   stroke="#1E293B"
                   strokeWidth={house.room.wallThickness || 16}
                 />
+
+                {config.fixedElements
+                  .filter((f) => f.type === 'door' || f.type === 'window' || f.type === 'bay_window')
+                  .map((f) => (
+                    <FixedElementSvg key={f.id} el={f} />
+                  ))}
+
                 {showDimensions &&
                   poly.map((p1, idx) => {
                     const p2 = poly[(idx + 1) % poly.length];
@@ -143,40 +237,7 @@ export function ExportModal({
                       </text>
                     );
                   })}
-
-                {config.fixedElements
-                  .filter((f) => f.type === 'kitchen_zone')
-                  .map((f) => (
-                    <FixedElementSvg key={f.id} el={f} />
-                  ))}
-
-                {config.tables.map((t) => (
-                  <TableShapeSvg
-                    key={t.id}
-                    table={t}
-                    residentsById={residentsById}
-                    showDimensions={showDimensions}
-                    showResidentNames={showResidentNames}
-                    showResidentPhotos={showResidentPhotos}
-                  />
-                ))}
-
-                {config.fixedElements
-                  .filter((f) => f.type !== 'kitchen_zone')
-                  .map((f) => (
-                    <FixedElementSvg key={f.id} el={f} />
-                  ))}
               </svg>
-
-              {includeLegend && (
-                <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
-                  <span className="font-semibold text-slate-800">{config.tables.length} tables</span>
-                  <span>{config.tables.reduce((a, t) => a + t.seats.length, 0)} places</span>
-                  <span>
-                    {config.tables.reduce((a, t) => a + t.seats.filter((s) => Boolean(s.residentId)).length, 0)} résidents placés
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -185,39 +246,61 @@ export function ExportModal({
             <div className="space-y-2.5">
               <div className="text-xs font-bold text-slate-800">Options du plan 2D</div>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={showDimensions} onChange={(e) => setShowDimensions(e.target.checked)} className="accent-teal-700" />
-                Afficher les dimensions (m / cm)
+                <input
+                  type="checkbox"
+                  checked={showDimensions}
+                  onChange={(e) => setShowDimensions(e.target.checked)}
+                  className="accent-teal-700"
+                />
+                Afficher les cotes (m / cm)
               </label>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={showResidentNames} onChange={(e) => setShowResidentNames(e.target.checked)} className="accent-teal-700" />
+                <input
+                  type="checkbox"
+                  checked={showResidentNames}
+                  onChange={(e) => setShowResidentNames(e.target.checked)}
+                  className="accent-teal-700"
+                />
                 Afficher les noms des résidents
               </label>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={showResidentPhotos} onChange={(e) => setShowResidentPhotos(e.target.checked)} className="accent-teal-700" />
+                <input
+                  type="checkbox"
+                  checked={showResidentPhotos}
+                  onChange={(e) => setShowResidentPhotos(e.target.checked)}
+                  className="accent-teal-700"
+                />
                 Afficher les photos des résidents
               </label>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={includeLegend} onChange={(e) => setIncludeLegend(e.target.checked)} className="accent-teal-700" />
-                Inclure la légende des places et tables
+                <input
+                  type="checkbox"
+                  checked={includeLegend}
+                  onChange={(e) => setIncludeLegend(e.target.checked)}
+                  className="accent-teal-700"
+                />
+                Inclure une légende en bas de page
               </label>
 
-              <label className="block pt-1">
-                <span className="text-[11px] font-medium text-slate-500">Échelle d’impression</span>
-                <select
-                  value={scaleMode}
-                  onChange={(e) => setScaleMode(e.target.value as 'fit' | '1:50' | '1:100')}
-                  className="mt-1 w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
-                >
-                  <option value="fit">Ajuster automatiquement à la page A4</option>
-                  <option value="1:50">Échelle 1:50 (2 cm / mètre)</option>
-                  <option value="1:100">Échelle 1:100 (1 cm / mètre)</option>
-                </select>
-              </label>
-            </div>
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-medium text-slate-700">Taille des cercles photo</span>
+                  <span className="text-xs font-mono-nums font-semibold text-slate-800">
+                    {config.photoRadius ?? 23} cm
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={12}
+                  max={48}
+                  step={1}
+                  value={config.photoRadius ?? 23}
+                  onChange={(e) => onUpdatePhotoRadius(Number(e.target.value))}
+                  className="w-full accent-teal-700"
+                />
+              </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-200">
-              <div className="text-xs font-bold text-slate-800">Télécharger le plan 2D</div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
                   disabled={exporting}
@@ -225,7 +308,7 @@ export function ExportModal({
                   className="px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 text-xs font-semibold text-slate-800 flex items-center justify-center gap-1.5"
                 >
                   <FileImage className="w-4 h-4 text-teal-700" />
-                  PNG HD
+                  2D PNG HD
                 </button>
                 <button
                   type="button"
@@ -234,7 +317,7 @@ export function ExportModal({
                   className="px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 text-xs font-semibold text-slate-800 flex items-center justify-center gap-1.5"
                 >
                   <Download className="w-4 h-4 text-teal-700" />
-                  JPEG
+                  2D JPEG
                 </button>
                 <button
                   type="button"
@@ -243,7 +326,7 @@ export function ExportModal({
                   className="px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   <FileText className="w-4 h-4" />
-                  PDF A4
+                  2D PDF A4
                 </button>
                 <button
                   type="button"
@@ -256,52 +339,83 @@ export function ExportModal({
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-200">
-              <div className="text-xs font-bold text-slate-800">Export 3D (PNG haute résolution)</div>
-              {is3DActive && onCapture3D ? (
-                <div className="grid grid-cols-1 gap-2">
+            <div className="space-y-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Box className="w-4 h-4 text-teal-700" />
+                Exporter la vue 3D (avec photos, noms & annotations)
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
+                {(
+                  [
+                    ['isometric', 'Isométrique'],
+                    ['top', 'Supérieure'],
+                    ['human', 'Perspective'],
+                  ] as [CameraPreset3D, string][]
+                ).map(([p, lbl]) => (
                   <button
+                    key={p}
                     type="button"
-                    onClick={() => handle3DCapture('isometric', 'isometrique')}
-                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 flex items-center justify-between"
+                    onClick={() => setPreset3D(p)}
+                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      preset3D === p ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
                   >
-                    <span>Vue isométrique 3D</span>
-                    <Download className="w-3.5 h-3.5 text-teal-700" />
+                    {lbl}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handle3DCapture('top', 'superieure')}
-                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 flex items-center justify-between"
-                  >
-                    <span>Vue supérieure 3D</span>
-                    <Download className="w-3.5 h-3.5 text-teal-700" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handle3DCapture('human', 'perspective')}
-                    className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800 flex items-center justify-between"
-                  >
-                    <span>Vue en perspective (hauteur humaine)</span>
-                    <Download className="w-3.5 h-3.5 text-teal-700" />
-                  </button>
-                </div>
-              ) : (
-                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                  <p className="text-[11px] text-slate-600">
-                    Basculez vers la vue 3D pour capturer des rendus haute résolution sous l’angle souhaité.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onSwitchTo3D();
-                    }}
-                    className="w-full py-1.5 px-3 rounded-md bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <Box className="w-3.5 h-3.5" />
-                    Ouvrir la vue 3D
-                  </button>
-                </div>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={show3DPhotosNames}
+                  onChange={(e) => setShow3DPhotosNames(e.target.checked)}
+                  className="accent-teal-700"
+                />
+                Photos et noms des résidents en 3D
+              </label>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={show3DAnnotations}
+                  onChange={(e) => setShow3DAnnotations(e.target.checked)}
+                  className="accent-teal-700"
+                />
+                Annotations simples (baie vitrée, porte, etc.)
+              </label>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => handle3D('png')}
+                  className="px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 text-xs font-semibold text-slate-800 flex items-center justify-center gap-1"
+                >
+                  <FileImage className="w-3.5 h-3.5 text-teal-700" />
+                  3D PNG
+                </button>
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => handle3D('jpeg')}
+                  className="px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 text-xs font-semibold text-slate-800 flex items-center justify-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5 text-teal-700" />
+                  3D JPEG
+                </button>
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => handle3D('pdf')}
+                  className="px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  3D PDF
+                </button>
+              </div>
+              {exporting && (
+                <div className="text-[11px] text-teal-700 font-medium">Génération de l’export en cours...</div>
               )}
             </div>
           </div>

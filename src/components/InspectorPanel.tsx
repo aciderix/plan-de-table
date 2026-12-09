@@ -41,6 +41,7 @@ interface InspectorPanelProps {
   onDeleteSeat: (tableId: string, seatId: string) => void;
   onAssignResident: (tableId: string, seatId: string, residentId: string | null) => void;
   onUpdateFixed: (id: string, updater: (el: FixedElement) => FixedElement) => void;
+  onUpdatePhotoRadius: (radius: number) => void;
   onSelect: (sel: SelectionItem[]) => void;
 }
 
@@ -61,6 +62,7 @@ export function InspectorPanel({
   onDeleteSeat,
   onAssignResident,
   onUpdateFixed,
+  onUpdatePhotoRadius,
   onSelect,
 }: InspectorPanelProps) {
   const single = selection.length === 1 ? selection[0] : null;
@@ -259,6 +261,22 @@ export function InspectorPanel({
                 <option value="linoleum">Sol souple médical clair</option>
                 <option value="tile">Carrelage grès cérame</option>
               </select>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-medium text-slate-500">Taille des cercles photo</span>
+                <span className="font-mono-nums font-semibold text-slate-700">{config.photoRadius ?? 23} cm</span>
+              </div>
+              <input
+                type="range"
+                min={12}
+                max={48}
+                step={1}
+                value={config.photoRadius ?? 23}
+                onChange={(e) => onUpdatePhotoRadius(Number(e.target.value))}
+                className="w-full accent-teal-700"
+              />
             </div>
 
             <div className="pt-3 border-t border-slate-200 space-y-2">
@@ -608,6 +626,45 @@ export function InspectorPanel({
                   onUpdateSeat(selectedSeatParent.id, selectedSeat.id, (s) => ({
                     ...s,
                     angle: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-teal-700"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-medium text-slate-500">Taille du cercle photo</span>
+                <div className="flex items-center gap-2">
+                  {selectedSeat.photoRadius !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSeat(selectedSeatParent.id, selectedSeat.id, (s) => ({
+                          ...s,
+                          photoRadius: undefined,
+                        }))
+                      }
+                      className="text-[10px] text-teal-700 hover:underline font-medium"
+                    >
+                      Défaut
+                    </button>
+                  )}
+                  <span className="font-mono-nums font-semibold text-slate-700">
+                    {selectedSeat.photoRadius ?? config.photoRadius ?? 23} cm
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={12}
+                max={48}
+                step={1}
+                value={selectedSeat.photoRadius ?? config.photoRadius ?? 23}
+                onChange={(e) =>
+                  onUpdateSeat(selectedSeatParent.id, selectedSeat.id, (s) => ({
+                    ...s,
+                    photoRadius: Number(e.target.value),
                   }))
                 }
                 className="w-full accent-teal-700"

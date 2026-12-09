@@ -436,7 +436,7 @@ export function LibraryView({
                     <div className="w-24 h-20 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
                       {tpl.shape === 'pmr' ? (
                         <img
-                          src="/images/table-pmr.png"
+                          src={`${import.meta.env.BASE_URL}images/table-pmr.png`}
                           alt={tpl.name}
                           className="w-full h-full object-contain p-1"
                           referrerPolicy="no-referrer"

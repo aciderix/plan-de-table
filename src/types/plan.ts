@@ -17,6 +17,8 @@ export interface Seat {
   angle: number;
   type: SeatType;
   residentId?: string | null;
+  /** Optional per-seat photo circle radius in cm */
+  photoRadius?: number;
 }
 
 export interface TableItem {
@@ -91,6 +93,8 @@ export interface RoomConfiguration {
   houseId: string;
   name: string;
   updatedAt: string;
+  /** Default resident photo circle radius in cm (default 23) */
+  photoRadius?: number;
   tables: TableItem[];
   fixedElements: FixedElement[];
 }
